@@ -22,6 +22,8 @@ type BankReturn = {
   vendedor: string | null;
   status: "aguardando_retorno" | "recebido" | "faturado" | "cancelado";
   fluxo_caixa_entry_id: string | null;
+  nf_path?: string | null;
+  nf_nome?: string | null;
   created_at: string;
 };
 
@@ -270,6 +272,30 @@ export default function RetornosBancariosPage() {
     if (res.ok) setReturns(await res.json());
     setLoading(false);
   }, []);
+
+  /* ── nota fiscal do retorno ── */
+  const [nfBusy, setNfBusy] = useState<string | null>(null);
+  async function uploadNf(id: string, file: File) {
+    setNfBusy(id);
+    const fd = new FormData();
+    fd.append("id", id);
+    fd.append("file", file);
+    const res = await fetch("/api/retornos-bancarios/nf", { method: "POST", body: fd });
+    setNfBusy(null);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: "Erro ao anexar a nota" }));
+      alert(err.error ?? "Erro ao anexar a nota");
+      return;
+    }
+    fetchAll();
+  }
+  async function removeNf(id: string) {
+    if (!confirm("Remover a nota fiscal anexada?")) return;
+    setNfBusy(id);
+    await fetch(`/api/retornos-bancarios/nf?id=${id}`, { method: "DELETE" });
+    setNfBusy(null);
+    fetchAll();
+  }
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -541,6 +567,25 @@ export default function RetornosBancariosPage() {
                           style={{ background: r.status === "aguardando_retorno" ? "#3b82f622" : "#1f2937", color: r.status === "aguardando_retorno" ? "#3b82f6" : "#9ca3af" }}>
                           {r.status === "aguardando_retorno" ? "Preencher" : "✏️ Editar"}
                         </button>
+                        {r.nf_path ? (
+                          <span className="flex items-center gap-1">
+                            <a href={`/api/retornos-bancarios/nf?id=${r.id}`} target="_blank" rel="noopener noreferrer"
+                              title={r.nf_nome ?? "Nota fiscal"}
+                              className="rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-80 whitespace-nowrap"
+                              style={{ background: "#10b98122", color: "#10b981" }}>📄 Ver NF</a>
+                            <button onClick={() => removeNf(r.id)} disabled={nfBusy === r.id} title="Remover nota fiscal"
+                              className="rounded-lg px-2 py-1.5 text-xs hover:opacity-80 disabled:opacity-40"
+                              style={{ background: "#1f2937", color: "#9ca3af" }}>✕</button>
+                          </span>
+                        ) : (
+                          <label className="rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-80 cursor-pointer whitespace-nowrap"
+                            style={{ background: "#1f2937", color: "#9ca3af", opacity: nfBusy === r.id ? 0.5 : 1 }}>
+                            {nfBusy === r.id ? "Enviando…" : "📎 Anexar NF"}
+                            <input type="file" accept="application/pdf,.xml,text/xml,image/jpeg,image/png,image/webp" className="hidden"
+                              disabled={nfBusy === r.id}
+                              onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadNf(r.id, f); }} />
+                          </label>
+                        )}
                         <button onClick={() => deleteReturn(r.id)}
                           className="rounded-lg px-2 py-1.5 text-xs font-semibold hover:opacity-80"
                           style={{ background: "#ef444415", color: "#ef4444" }}>🗑️</button>
