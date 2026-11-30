@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { useUserId } from "@/hooks/useUserId";
 import Link from "next/link";
 import { ResponsavelPicker, LancadoPor } from "@/components/ResponsavelPicker";
+import { GestaoBar } from "@/components/GestaoBar";
 import { STORE_EXPENSE_CATEGORIES } from "@/lib/storeExpenseCategories";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
@@ -290,8 +291,8 @@ export default function FluxoCaixaPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // ponto zero fixo do fluxo de caixa — histórico anterior não entra no saldo
-  const [dateFrom, setDateFrom] = useState("2026-07-01");
+  // ponto zero = início da gestão atual (definido pelo GestaoBar); histórico anterior não entra no saldo
+  const [dateFrom, setDateFrom] = useState("2026-11-30");
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().split("T")[0]);
 
   const [showModal, setShowModal] = useState(false);
@@ -582,6 +583,8 @@ export default function FluxoCaixaPage() {
           </button>
         ))}
       </div>
+
+      <GestaoBar onChange={r => { setDateFrom(r.from); setDateTo(r.to); }} />
 
       {/* Filtros de período */}
       <div className="rounded-2xl p-4 mb-6 flex flex-wrap items-center gap-3" style={sectionBg}>

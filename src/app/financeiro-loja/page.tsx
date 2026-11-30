@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { getSupabaseBrowser } from "@/lib/supabaseBrowser";
 import { STORE_EXPENSE_CATEGORIES } from "@/lib/storeExpenseCategories";
 import { ResponsavelPicker, LancadoPor } from "@/components/ResponsavelPicker";
+import { GestaoBar } from "@/components/GestaoBar";
 
 const supabase = getSupabaseBrowser();
 
@@ -264,7 +265,7 @@ export default function FinanceiroLojaPage() {
   const [userId, setUserId]       = useState<string | null>(null);
   const [storeName, setStoreName] = useState("CRM 7Business");
   const [tab, setTab]             = useState<"dashboard" | "despesas" | "relatorio">("dashboard");
-  const [selectedMonth, setSelectedMonth] = useState<string>("2026-08");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
 
   // dados
   const [expenses, setExpenses]             = useState<Expense[]>([]);
@@ -501,6 +502,8 @@ export default function FinanceiroLojaPage() {
           + Nova Despesa
         </button>
       </div>
+
+      <GestaoBar onChange={r => { setDateFrom(r.from); setDateTo(r.gestao?.fim ?? ""); }} />
 
       {/* Tabs */}
       <div className="flex gap-1 mb-6 border-b" style={{ borderColor: "#1f2937" }}>

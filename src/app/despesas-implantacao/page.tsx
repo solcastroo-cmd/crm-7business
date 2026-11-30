@@ -511,11 +511,15 @@ export default function DespesasImplantacaoPage() {
             Controle de investimentos e custos de abertura da loja
           </p>
         </div>
-        <button onClick={openNew}
-          className="rounded-xl px-5 py-2.5 text-sm font-bold text-white flex items-center gap-2 hover:opacity-90"
+        <button onClick={openNew} disabled title="Implantação da gestão anterior: somente consulta"
+          className="rounded-xl px-5 py-2.5 text-sm font-bold text-white flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
           style={{ background: "#e63946" }}>
           + Nova Despesa
         </button>
+      </div>
+
+      <div className="rounded-2xl px-4 py-3 mb-6 text-sm" style={{ background: "#f59e0b15", border: "1px solid #f59e0b55", color: "#fbbf24" }}>
+        🔒 <b>Somente consulta.</b> A implantação pertence à gestão anterior (até 29/11/2026). Os lançamentos podem ser vistos e impressos, mas não podem ser criados, editados nem excluídos.
       </div>
 
       {/* KPI Cards */}
