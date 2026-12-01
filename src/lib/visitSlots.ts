@@ -61,13 +61,12 @@ export function visitContext(now: Date): string {
     if (offset === 0 && local.getUTCHours() >= h.close - 1) continue;
     days.push(`${dayLabel(day, offset)}: ${h.open}h às ${h.close}h`);
   }
-  const [a, b] = nextVisitSlots(now);
   const hhmm = `${local.getUTCHours()}h${String(local.getUTCMinutes()).padStart(2, "0")}`;
   return (
     `\n\n--- AGENDA DE VISITAS ---\n` +
     `Agora em Fortaleza: ${DAYS[local.getUTCDay()]}, ${local.getUTCDate()}/${local.getUTCMonth() + 1}, ${hhmm}\n` +
     `Funcionamento: ${STORE_HOURS_TEXT}\n` +
-    `OFEREÇA PRIMEIRO: ${[a, b].filter(Boolean).join(" ou ")}\n` +
+    `NÃO ofereça dia nem horário: o cliente escolhe. Use esta agenda só para conferir se o que ele escolheu está aberto.\n` +
     `Próximos dias abertos: ${days.join("; ")}\n` +
     `Use só estas datas. Ignore datas oferecidas antes no histórico que já passaram.`
   );

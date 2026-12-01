@@ -32,7 +32,6 @@ import {
   QUALIFIED_MIN_SCORE,
   type CAPIUserData,
 } from "@/lib/capi";
-import { nextVisitSlots } from "@/lib/visitSlots";
 
 export const dynamic = "force-dynamic";
 // Espera para juntar mensagens seguidas + IA + envio de fotos
@@ -263,22 +262,23 @@ function splitInvite(text: string): { head: string; tail: string } {
 
 /** A última mensagem da loja já convidou: responde sem repetir o convite, a menos que o cliente fale de dia, hora ou visita */
 function dropRepeatedInvite(reply: string, lastFromStore: string | null, clientMessage: string): string {
-  const repeated = /te receber/i.test(reply) && /te receber/i.test(lastFromStore ?? "");
+  const invite = /te receber|agendar (a |sua )?visita|melhor hor[aá]rio|qual dia/i;
+  const repeated = invite.test(reply) && invite.test(lastFromStore ?? "");
   if (!repeated) return reply;
   const aboutVisit = /\b(hoje|amanh[aã]|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|manh[aã]|tarde|noite|hor[aá]rio|horas?|dia|visita|ir a[ií]|vou|posso|consigo|\d{1,2} ?(h|:))/i.test(clientMessage);
   if (aboutVisit) return reply;
   const kept = reply.split("\n")
-    .map((line) => sentences(line).filter((x) => !/te receber|qual (dia|hor[aá]rio|fica)|fica melhor/i.test(x)).join(" "))
+    .map((line) => sentences(line).filter((x) => !/te receber|agendar|melhor hor[aá]rio|qual (dia|hor[aá]rio|fica)|fica (melhor|bom)|ficam bons/i.test(x)).join(" "))
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return kept || "Fico no aguardo, qualquer dúvida sobre o carro é só me chamar 😊";
 }
 
-/** Convite para a visita com os dois horários abertos mais próximos */
-function afterPhotosMessage(name: string | null | undefined, v: PhotoVehicle, now: Date): string {
+/** Convite para a visita: o cliente escolhe o dia e o horário */
+function afterPhotosMessage(name: string | null | undefined, v: PhotoVehicle): string {
   const nome = firstName(name);
   return `${nome ? `${nome}, ` : ""}*${vehicleLabel(v)}* disponível 😊 ` +
     `Foto ajuda, mas ao vivo é outra coisa! ` +
-    `Consigo te receber ${nextVisitSlots(now).join(" ou ")}. Qual fica melhor pra você?`;
+    `Podemos agendar sua visita no horário que for melhor pra você. Qual dia e horário ficam bons?`;
 }
 
 // ── Busca e envia fotos do veículo ────────────────────────────────────────────
@@ -937,12 +937,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // ── 9b. Depois das fotos: convite para a visita com os horários mais próximos ─
     let invited = false;
     if (photoVehicle && !handoff.summary) {
-      const followUp = afterPhotosMessage((leadRecord.name as string | null) ?? senderName ?? null, photoVehicle, new Date());
+      const followUp = afterPhotosMessage((leadRecord.name as string | null) ?? senderName ?? null, photoVehicle);
       // As datas mudam a cada dia: procura pelo carro, não pelo texto inteiro
-      const { count: alreadySent } = await supabaseAdmin
-        .from("messages").select("id", { count: "exact", head: true })
-        .eq("lead_id", leadId).eq("from_me", true)
-        .ilike("text", `%${vehicleLabel(photoVehicle)}%Consigo te receber%`);
+      // Convite novo ("agendar sua visita") ou o antigo ("Consigo te receber") já enviado para este carro
+      let alreadySent = 0;
+      for (const marker of ["agendar sua visita", "Consigo te receber"]) {
+        const { count } = await supabaseAdmin
+          .from("messages").select("id", { count: "exact", head: true })
+          .eq("lead_id", leadId).eq("from_me", true)
+          .ilike("text", `%${vehicleLabel(photoVehicle)}%${marker}%`);
+        alreadySent += count ?? 0;
+      }
       // O envio das fotos leva alguns segundos: se o vendedor entrou nesse meio tempo, não manda
       const { data: still } = await supabaseAdmin
         .from("leads").select("ai_enabled").eq("id", leadId).maybeSingle();
