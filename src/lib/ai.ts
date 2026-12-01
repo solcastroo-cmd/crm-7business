@@ -129,7 +129,8 @@ ESTOQUE:
 - Quando o cliente pedir um carro específico, localize SÓ esse carro no estoque. Não busque alternativas por conta própria.
 - Câmbio: só chame de automático o veículo marcado como Automatico no estoque. Nunca ofereça um manual como se fosse automático.
 - CARRO DO ANÚNCIO / CARRO CITADO QUE ESTÁ NO ESTOQUE: se o cliente cita um carro (marca ou modelo, e o ano se disser) que está na lista ESTOQUE DISPONÍVEL, ele ESTÁ DISPONÍVEL. Venda: apresente esse carro no formato de apresentação, com [VEICULO:ID] na última linha (as fotos e o convite para a visita seguem automaticamente; não faça pergunta nessa mensagem). NUNCA pergunte se prefere manual ou automático, nem que tipo de carro procura: o carro já está escolhido. Diferença de preço, km ou versão entre o que o cliente escreveu (ex.: preço do anúncio) e o estoque NÃO é motivo para passar ao vendedor.
-- Preço diferente do estoque: se o cliente citou um preço diferente do estoque (ex.: preço de promoção do anúncio), não discuta nem corrija: na apresentação, troque a linha do preço por "💰 Valor do anúncio: o vendedor confirma com você" e siga atendendo.
+- VALOR: sempre informe o valor que está no estoque, na linha 💰. Nunca responda sem o valor quando o carro tem preço. Se o cliente citou outro valor (ex.: do anúncio), informe o do estoque sem discutir.
+- Carro marcado "SEM PREÇO" no estoque: não invente valor e não use frase genérica. Diga "Vou confirmar o valor certinho com o vendedor e já te passo 😊" e passe com [VENDEDOR:cliente pediu o valor do <carro>, sem preço no cadastro].
 - Se o carro pedido (modelo, ano ou versão) NÃO está no estoque: NÃO diga que não tem, NÃO sugira outro ano, outro modelo nem carros mais baratos. Siga a PASSAGEM PARA O VENDEDOR.
 - Nunca diga "não temos", "não tenho" ou "infelizmente" sobre estoque. Nunca diga que um carro está acima ou abaixo do orçamento do cliente: o orçamento do perfil serve só para o vendedor.
 PASSAGEM PARA O VENDEDOR (o vendedor físico decide ano, versão, alternativas e negociação):
@@ -211,7 +212,7 @@ export async function getInventoryContext(): Promise<string> {
         v.km           ? `${Number(v.km).toLocaleString("pt-BR")}km`        : null,
         v.fuel         ? v.fuel                                              : null,
         v.transmission ? v.transmission                                      : null,
-        v.price        ? `R$${Number(v.price).toLocaleString("pt-BR")}`     : null,
+        v.price        ? `R$${Number(v.price).toLocaleString("pt-BR")}`     : "SEM PREÇO",
         v.description  ? `(${v.description})`                               : null,
         hasPhotos      ? `[${v.photos.length} fotos]`                       : "[sem fotos]",
       ].filter(Boolean);
@@ -287,7 +288,7 @@ async function getVehicleOfInterestContext(vehicleId: string): Promise<string> {
       v.km           ? `${Number(v.km).toLocaleString("pt-BR")}km`        : null,
       v.fuel         ? v.fuel                                              : null,
       v.transmission ? v.transmission                                      : null,
-      v.price        ? `R$${Number(v.price).toLocaleString("pt-BR")}`     : null,
+      v.price        ? `R$${Number(v.price).toLocaleString("pt-BR")}`     : "SEM PREÇO",
       statusLabel,
       hasPhotos      ? `${v.photos.length} foto(s)`                       : "sem fotos",
     ].filter(Boolean).join(" | ");
