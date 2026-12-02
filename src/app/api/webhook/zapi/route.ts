@@ -273,6 +273,33 @@ function dropRepeatedInvite(reply: string, lastFromStore: string | null, clientM
   return kept || "Fico no aguardo, qualquer dúvida sobre o carro é só me chamar 😊";
 }
 
+// ── Primeiro contato de anúncio (roteiro fixo da loja, sem IA) ───────────────
+type FirstVehicle = PhotoVehicle & { price: string | number | null; km: number | null; fuel: string | null; photos?: unknown };
+
+/** "Olá, Lilkles! 😊 Pronto, você clicou no *Toyota COROLLA XEI 2013 automático*. Vou verificar aqui pra você 👇" */
+function firstContactMessage(name: string | null | undefined, v: PhotoVehicle): string {
+  const nome = firstName(name);
+  return `${nome ? `Olá, ${nome}!` : "Olá!"} 😊 Pronto, você clicou no *${vehicleLabel(v)}*. Vou verificar aqui pra você 👇`;
+}
+
+/** Apresentação com os dados do estoque, no mesmo formato que o Paulo já usa */
+function presentationMessage(v: FirstVehicle): string {
+  const t = (v.transmission ?? "").toLowerCase();
+  const cambio = t.startsWith("autom") ? "Automático" : t.startsWith("manual") ? "Manual" : "";
+  const km = v.km ? `${Number(v.km).toLocaleString("pt-BR")} km` : "";
+  const brand = (v.brand ?? "").trim();
+  let model = (v.model ?? "").trim().replace(/\s+/g, " ");
+  if (brand && model.toLowerCase().startsWith(brand.toLowerCase())) model = model.slice(brand.length).trim();
+  const hasPhotos = Array.isArray(v.photos) && v.photos.length > 0;
+  return [
+    "Tenho essa opção pra você 👇",
+    `🚗 *${[brand, model, v.year ? String(v.year) : ""].filter(Boolean).join(" ")}*`,
+    `💰 R$ ${Number(v.price).toLocaleString("pt-BR")}`,
+    `⛽ ${[v.fuel ?? "", cambio, km].filter(Boolean).join(" | ")}`,
+    hasPhotos ? "Vou te mandar as fotos 👇" : null,
+  ].filter(Boolean).join("\n");
+}
+
 /** Convite para a visita: o cliente escolhe o dia e o horário */
 function afterPhotosMessage(name: string | null | undefined, v: PhotoVehicle): string {
   const nome = firstName(name);
@@ -870,6 +897,42 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!isLatest) {
     console.log(`[ZAPI] Lead ${leadId} — cliente mandou outra mensagem, a mais nova responde`);
     return NextResponse.json({ ok: true, ai: "superseded" });
+  }
+
+  // ── 6d. Primeiro contato de anúncio: roteiro fixo da loja, sem IA ───────────
+  // O botão do anúncio manda "Pra agilizar: 1️⃣ Vai ser à vista ou financiado?..." em nome do
+  // cliente e a IA respondia como se fosse pergunta dele, sem se apresentar nem mostrar o carro.
+  const firstVehicleId = (leadRecord.veiculo_interesse_id as string | null) ?? null;
+  if (firstVehicleId) {
+    const { count: storeMsgs } = await supabaseAdmin
+      .from("messages").select("id", { count: "exact", head: true })
+      .eq("lead_id", leadId).eq("from_me", true);
+    if (!storeMsgs) {
+      const { data: fv } = await supabaseAdmin
+        .from("vehicles").select("brand, model, year, price, km, fuel, transmission, status, photos")
+        .eq("id", firstVehicleId).maybeSingle();
+      if (fv && fv.status === "disponivel" && fv.price) {
+        const send = async (text: string) => {
+          const { data: still } = await supabaseAdmin
+            .from("leads").select("ai_enabled").eq("id", leadId).maybeSingle();
+          if (still?.ai_enabled === false) return false;   // vendedor entrou no meio: para
+          const id = await sendText(store.zapi_instance!, store.zapi_token!, store.zapi_client_token!, phone, text);
+          await saveMessage(leadId, text, true, id ?? undefined);
+          return true;
+        };
+        const nome = (leadRecord.name as string | null) ?? senderName ?? null;
+        if (await send(firstContactMessage(nome, fv as FirstVehicle))) {
+          await new Promise((r) => setTimeout(r, 2_000));
+          if (await send(presentationMessage(fv as FirstVehicle))) {
+            const sent = await sendVehiclePhotos(store.zapi_instance, store.zapi_token, store.zapi_client_token, phone, firstVehicleId);
+            await new Promise((r) => setTimeout(r, 1_500));
+            await send(afterPhotosMessage(null, sent ?? (fv as FirstVehicle)));
+          }
+        }
+        console.log(`[ZAPI] Lead ${leadId} — primeiro contato fixo enviado (${vehicleLabel(fv as FirstVehicle)})`);
+        return NextResponse.json({ ok: true, ai: "first_contact" });
+      }
+    }
   }
 
   // ── 7. IA responde com memória de conversa ────────────────────────────────
